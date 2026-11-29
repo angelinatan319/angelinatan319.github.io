@@ -80,8 +80,9 @@ h2{font-weight:500;font-size:clamp(18px,2vw,24px);margin:0}
 .up{color:var(--dim);font-size:12px;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
 .up:hover{color:#fbe7ee}
 @media(max-width:600px){.top{flex-direction:column;justify-content:space-between}.links{align-self:flex-end}}
-.grid{columns:3 260px;column-gap:20px}
-.art{break-inside:avoid;margin:0 0 20px}
+.grid{display:flex;gap:20px;align-items:flex-start}
+.grid>.col{flex:1;min-width:0;display:flex;flex-direction:column;gap:20px}
+.art{margin:0}
 .art svg,.art img,.art video{display:block;width:100%;height:auto;box-shadow:0 20px 40px rgba(0,0,0,.35)}
 .art figcaption{margin-top:8px;color:var(--soft);font-size:13px;font-weight:300}
 .art,.head h2{transform:translateY(var(--py,0px));will-change:transform}
@@ -89,7 +90,7 @@ h2{font-weight:500;font-size:clamp(18px,2vw,24px);margin:0}
 .stage{position:relative;width:100%;height:min(92vh,71.5vw);overflow:hidden}
 .stage video{display:block;width:100%;height:100%;object-fit:cover;border:0;outline:0;box-shadow:none;
   -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 24%,#000 80%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 24%,#000 80%,transparent 100%)}
-.logo{position:absolute;left:calc(50% - min(192px,12vw));top:clamp(16px,5vh,56px);transform:translate(-50%,var(--py,0px));will-change:transform;width:clamp(260px,54vw,760px);height:auto;image-rendering:pixelated;filter:drop-shadow(0 8px 24px rgba(0,0,0,.5))}
+.logo{position:absolute;left:calc(50% - min(192px,12vw));top:clamp(16px,5vh,56px);transform:translate(-50%,var(--py,0px));will-change:transform;width:clamp(180px,36vw,507px);height:auto;image-rendering:pixelated;filter:drop-shadow(0 8px 24px rgba(0,0,0,.5))}
 .more{display:flex;justify-content:center;margin-top:-12px;position:relative;z-index:1}
 .pixbtn{display:inline-flex;align-items:center;gap:12px;min-height:52px;padding:0 26px;font-family:"Pixelify Sans",Montserrat,sans-serif;font-weight:700;font-size:18px;letter-spacing:.02em;text-decoration:none;color:#fbe7ee;
   background:linear-gradient(to bottom,#7d4f9e,#a0566f);border:3px solid #241719;border-radius:0;box-shadow:5px 5px 0 #241719,inset 0 3px 0 rgba(255,255,255,.22),inset 0 -3px 0 rgba(0,0,0,.2);transition:transform .1s,box-shadow .1s,filter .1s}
@@ -152,7 +153,7 @@ function ph(k,w,h){
   const W=300,H=Math.round(300*h/w),[a,b,c]=PAL[k%PAL.length],y=H*.62,sx=60+(k*71)%180;
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Placeholder artwork"><defs><linearGradient id="p${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#p${k})"/><circle cx="${sx}" cy="${H*.3}" r="${H*.09}" fill="#f4f3f1" opacity=".8"/><path d="M0 ${y} Q ${W*.3} ${y-24} ${W*.55} ${y} T ${W} ${y-12} V ${H} H 0Z" fill="${c}"/></svg>`;
 }
-const pic=(p,k)=>p.video?`<video src="${esc(p.video)}" poster="${esc(p.poster||"")}" width="${p.w}" height="${p.h}" autoplay muted loop playsinline aria-label="${esc(p.title)}"></video>`:p.src?`<img src="${esc(p.src)}" alt="${esc(p.title)}" width="${p.w}" height="${p.h}" loading="lazy">`:ph(k,p.w,p.h);
+const pic=(p,k)=>p.video?`<video src="${esc(p.video)}" poster="${esc(p.poster||"")}" width="${p.w}" height="${p.h}" autoplay muted loop playsinline aria-label="${esc(p.title)}"></video>`:p.src?`<img src="${esc(p.src)}" alt="${esc(p.title)}" width="${p.w}" height="${p.h}">`:ph(k,p.w,p.h);
 
 document.getElementById("links").innerHTML=GROUPS.map(g=>g.url?`<li><a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.name)} ↗</a></li>`:`<li><a href="#${slug(g.name)}">${esc(g.name)}</a></li>`).join("");
 document.getElementById("sections").innerHTML=GROUPS.map((g,i)=>g.url?"":g.wide?`
@@ -166,9 +167,19 @@ document.getElementById("sections").innerHTML=GROUPS.map((g,i)=>g.url?"":g.wide?
   <section class="g" id="${slug(g.name)}">
     <div class="wrap">
       <div class="head"><h2 class="caps">${esc(g.name)}</h2><a class="up caps" href="#top">Top ↑</a></div>
-      <div class="grid">${g.art.map((p,k)=>`<figure class="art">${pic(p,i*10+k)}<figcaption>${esc(p.title)}</figcaption></figure>`).join("")}</div>
+      <div class="grid" data-g="${i}">${g.art.map((p,k)=>`<figure class="art" data-r="${p.h/p.w}">${pic(p,i*10+k)}<figcaption>${esc(p.title)}</figcaption></figure>`).join("")}</div>
     </div>
   </section>`).join("");
+/* gallery columns: each piece goes into the shortest column (works the same in every browser) */
+{
+  const grids=[...document.querySelectorAll(".grid")].map(g=>({g,items:[...g.querySelectorAll(".art")]}));
+  let cur=0;
+  const lay=()=>{const w=grids[0]?.g.clientWidth||innerWidth,n=w>=860?3:w>=520?2:1;if(n===cur)return;cur=n;
+    for(const {g,items} of grids){const cols=Array.from({length:n},()=>{const c=document.createElement("div");c.className="col";return c}),h=new Array(n).fill(0);
+      for(const it of items){const j=h.indexOf(Math.min(...h));cols[j].appendChild(it);h[j]+=+it.dataset.r+.08}
+      g.replaceChildren(...cols)}};
+  lay();addEventListener("resize",lay);
+}
 /* which cursor effect to use on the front screen: "ascii" or "light" (switched by the buttons top right) */
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches,resets={};
 /* brush colour depends on height: light orange at the top, pink in the middle, light purple at the bottom */
